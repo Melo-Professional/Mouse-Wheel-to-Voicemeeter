@@ -68,7 +68,7 @@ ListenAndLastGainValues() {
         }
     }
 }
-
+/* 
 MouseIsOverTaskbar(&targetWin := 0, &mx := 0, &my := 0) {
     MouseGetPos(&mx, &my, &hWnd)
 
@@ -81,6 +81,48 @@ MouseIsOverTaskbar(&targetWin := 0, &mx := 0, &my := 0) {
     targetWin := hWnd
     return true
 }
+ */
+
+MouseIsOverTaskbar(&targetWin := 0, &mx := 0, &my := 0) {
+    tolerance := 4
+
+    MouseGetPos(&mx, &my, &hWnd)
+
+    winClass := WinGetClass(hWnd)
+    if (winClass != "Shell_TrayWnd" && winClass != "Shell_SecondaryTrayWnd")
+        return false
+
+    WinGetPos(&tbX, &tbY, &tbW, &tbH, hWnd)
+
+    if (tbW >= tbH) {
+        ; Horizontal Taskbar
+        if (tbY <= 5) {
+            ; Top Edge
+            if (my > tbY + tolerance)
+                return false
+        } else {
+            ; Bottom Edge
+            if (my < (tbY + tbH) - (tolerance + 1))
+                return false
+        }
+    } else {
+        ; Vertical Taskbar
+        if (tbX <= 5) {
+            ; Left Edge
+            if (mx > tbX + tolerance)
+                return false
+        } else {
+            ; Right Edge
+            if (mx < (tbX + tbW) - (tolerance + 1))
+                return false
+        }
+    }
+
+    targetWin := hWnd
+    return true
+}
+
+
 
 RestartAll(){
     ; 1. Restart the Voicemeeter Audio Engine
