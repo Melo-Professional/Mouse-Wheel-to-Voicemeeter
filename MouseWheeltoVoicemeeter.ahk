@@ -2,9 +2,9 @@
 /************************************************************************
  * @description Control Voicemeeter virtual Inputs volumes using the mouse wheel over the taskbar.
  * @author Melo (melo@meloprofessional.com)
- * @date 2026/08/25
+ * @date 2026/09/03
  * @releasedate 2022/05/11
- * @version 3.69.4.101
+ * @version 3.71.0.0
  * @github https://github.com/Melo-Professional/Mouse-Wheel-to-Voicemeeter
  * @credits VMR AHK https://github.com/SaifAqqad/VMR.ahk
  * @credits trismarck code from here: https://www.autohotkey.com/board/topic/96139-detect-screen-edges-two-monitors/
@@ -26,7 +26,7 @@ osd_manager:
 
 AppName := "Mouse Wheel to Voicemeeter"
 ;@Ahk2Exe-Let U_AppName = %A_PriorLine%
-AppVersion := "3.69.4.101"
+AppVersion := "3.71.0.0"
 ;@Ahk2Exe-Let U_Version = %A_PriorLine%
 AppDescription := "Control Voicemeeter virtual Inputs volumes using the mouse wheel over the taskbar."
 ;@endregion
@@ -62,7 +62,7 @@ CoordMode("Mouse", "Screen")
 #Include *i <_Color_Picker_Dialog>
 ;#Include *i <_HotkeysRecorder>
 ;#Include *i <_ODColors>
-;#Include *i <_OSDCustom>
+#Include *i <_OSDCustom>
 #Include *i <_AutoUpdater>
 #Include *i <_SplashScreen>
 #Include *i <_About>
@@ -103,15 +103,15 @@ Global ready := true
 SoundPlayWin("Windows Print Complete")
 ;@region HotKeys
 
-$~WheelUp:: {
-    if MouseIsOverTaskbar(&targetWin, &mx, &my) && ready
-        AdjustVolume(true, targetWin, mx, my)
-}
+global cachedTaskbarHwnd := 0
+global cachedMx := 0
+global cachedMy := 0
+global ready := true
 
-$~WheelDown:: {
-    if MouseIsOverTaskbar(&targetWin, &mx, &my) && ready
-        AdjustVolume(false, targetWin, mx, my)
-}
+#HotIf MouseIsOverTaskbar() && ready
+$~WheelUp::AdjustVolume(true, cachedTaskbarHwnd, cachedMx, cachedMy)
+$~WheelDown::AdjustVolume(false, cachedTaskbarHwnd, cachedMx, cachedMy)
+#HotIf
 
 $^sc046:: Reload()          ; Ctrl + ScrollLock
 $+^sc046:: RestartAll()     ; Ctrl + Shift + ScrollLock
@@ -271,11 +271,35 @@ BT_Trigger(*) {
     if (counter > BT_Repeats && (currentTime - startTime <= BT_MaxMilliseconds)) {
         lastTriggerTime := currentTime ; Start the cooldown clock
         counter := 0                   ; Reset counter for the next fresh cycle
+		Show_OSD("Bluetooth connection...")
         BT_HandleRapidChange()
     }
 }
 
 BT_HandleRapidChange() {
     voicemeeter.Command.Restart()
+}
+
+; OSD
+MWVMOSD := OSDCustom()
+MWVMOSD.FontSize := 10
+MWVMOSD.FontWeight := 500
+MWVMOSD.TimeOut := 3000
+MWVMOSD.MarginX := 10
+MWVMOSD.MarginY := 12
+MWVMOSD.RowGap := 16
+MWVMOSD.Position := "x0.5 y0.83"
+MWVMOSD.SetCellImage( 1, 1, App.Icon, "Center", 16)
+msg := MWVMOSD.SetCellText( 2, 1, App.Name, "Left")
+
+Show_OSD(label) {
+	global msg
+
+    if MWVMOSD.IsVisible{
+        MWVMOSD.UpdateTextObject( msg, label, 3300)
+    } else {
+		MWVMOSD.UpdateTextObject( msg, label)
+        MWVMOSD.Show()
+    }
 }
 ;@endregion

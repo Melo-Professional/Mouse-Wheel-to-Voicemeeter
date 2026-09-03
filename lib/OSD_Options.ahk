@@ -62,22 +62,22 @@ ShowOSDOptionsGUI() {
 
         ; 4.2. OSD Speed
         MyGui.Add("Text", "xM+25 y+20 w160", "Speed (default " ResetOSDSettings.Speed "):")
-        optOSDSpeed := MyGui.Add("Edit", "vOSDSpeed x" GuiWidth - MyGui.MarginX - 95 " yp-3 w70", OSDSettings.Speed)
+        optOSDSpeed := MyGui.Add("Edit", "vOSDSpeed x" GuiWidth - MyGui.MarginX - 95 " yp-3 w70 0x2000", OSDSettings.Speed)
         MyGui.Add("UpDown", "vUpDownSpeed Range1-20", OSDSettings.Speed)
 
         ; 4.2. OSD Duration
         MyGui.Add("Text", "xM+25 y+20 w160", "Duration (default " ResetOSDSettings.TimeOut " ms):")
-        optOSDTimeout := MyGui.Add("Edit", "vOSDTimeout x" GuiWidth - MyGui.MarginX - 95 " yp-3 w70", OSDSettings.TimeOut)
+        optOSDTimeout := MyGui.Add("Edit", "vOSDTimeout x" GuiWidth - MyGui.MarginX - 95 " yp-3 w70 0x2000", OSDSettings.TimeOut)
         MyGui.Add("UpDown", "vUpDownTimeout Range100-5000", OSDSettings.TimeOut)
 
          ; 4.2. OSD Width
         MyGui.Add("Text", "xM+25 y+20 w160", "Width (default " ResetOSDSettings.Width "):")
-        optOSDWidth := MyGui.Add("Edit", "vOSDSize x" GuiWidth - MyGui.MarginX - 95 " yp-3 w70", OSDSettings.Width)
+        optOSDWidth := MyGui.Add("Edit", "vOSDSize x" GuiWidth - MyGui.MarginX - 95 " yp-3 w70 0x2000", OSDSettings.Width)
         MyGui.Add("UpDown", "vUpDownSize Range100-2000", OSDSettings.Width)
  
         ; 4.3. OSD Font Size
         MyGui.Add("Text", "xM+25 y+20 w160", "Font Size (default " ResetOSDSettings.FontSize "):")
-        optFontSize := MyGui.Add("Edit", "vFontSize x" GuiWidth - MyGui.MarginX - 95 " yp-3 w70", OSDSettings.FontSize)
+        optFontSize := MyGui.Add("Edit", "vFontSize x" GuiWidth - MyGui.MarginX - 95 " yp-3 w70 0x2000", OSDSettings.FontSize)
         MyGui.Add("UpDown", "vUpDownFontSize Range1-50", OSDSettings.FontSize)
 
 

@@ -83,7 +83,8 @@ MouseIsOverTaskbar(&targetWin := 0, &mx := 0, &my := 0) {
 }
  */
 
-MouseIsOverTaskbar(&targetWin := 0, &mx := 0, &my := 0) {
+MouseIsOverTaskbar() {
+    global cachedTaskbarHwnd, cachedMx, cachedMy
     tolerance := 4
 
     MouseGetPos(&mx, &my, &hWnd)
@@ -118,10 +119,12 @@ MouseIsOverTaskbar(&targetWin := 0, &mx := 0, &my := 0) {
         }
     }
 
-    targetWin := hWnd
+    ; Store validated coordinates & handle into cache
+    cachedTaskbarHwnd := hWnd
+    cachedMx := mx
+    cachedMy := my
     return true
 }
-
 
 
 RestartAll(){

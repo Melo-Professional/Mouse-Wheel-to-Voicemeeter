@@ -68,7 +68,7 @@ ShowOptionsGUI() {
 
     ; 3.3. Wheel Speed
             MyGui.Add("Text", "xm y+35 w160", "Wheel Speed (default " ResetGeneral.WheelSpeed "):")
-            optWheelSpeed := MyGui.Add("Edit", "x" GuiWidth - MyGui.MarginX - 60 " yp-3 w60", General.WheelSpeed)
+            optWheelSpeed := MyGui.Add("Edit", "x" GuiWidth - MyGui.MarginX - 60 " yp-3 w60 0x2000", General.WheelSpeed)
             MyGui.Add("UpDown", "Range1-20", General.WheelSpeed)
 
 
