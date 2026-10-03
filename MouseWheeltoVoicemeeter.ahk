@@ -2,9 +2,9 @@
 /************************************************************************
  * @description Control Voicemeeter virtual Inputs volumes using the mouse wheel over the taskbar.
  * @author Melo (melo@meloprofessional.com)
- * @date 2026/09/03
+ * @date 2026/10/03
  * @releasedate 2022/05/11
- * @version 3.71.0.0
+ * @version 3.71.0.1
  * @github https://github.com/Melo-Professional/Mouse-Wheel-to-Voicemeeter
  * @credits VMR AHK https://github.com/SaifAqqad/VMR.ahk
  * @credits trismarck code from here: https://www.autohotkey.com/board/topic/96139-detect-screen-edges-two-monitors/
@@ -26,7 +26,7 @@ osd_manager:
 
 AppName := "Mouse Wheel to Voicemeeter"
 ;@Ahk2Exe-Let U_AppName = %A_PriorLine%
-AppVersion := "3.71.0.0"
+AppVersion := "3.71.0.1"
 ;@Ahk2Exe-Let U_Version = %A_PriorLine%
 AppDescription := "Control Voicemeeter virtual Inputs volumes using the mouse wheel over the taskbar."
 ;@endregion
@@ -271,7 +271,7 @@ BT_Trigger(*) {
     if (counter > BT_Repeats && (currentTime - startTime <= BT_MaxMilliseconds)) {
         lastTriggerTime := currentTime ; Start the cooldown clock
         counter := 0                   ; Reset counter for the next fresh cycle
-		Show_OSD("Bluetooth connection...")
+		Show_OSD("Searching Bluetooth connection...")
         BT_HandleRapidChange()
     }
 }
