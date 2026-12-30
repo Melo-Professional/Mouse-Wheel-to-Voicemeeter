@@ -1,6 +1,8 @@
 /************************************************************************
  * @description OSDCustom (Dynamic Styling & Multi-Column Grid Engine)
- * @version 6.24.0 (Support for ico and resource HBITMAP images)
+ * @author Melo (melo@meloprofessional.com)
+ * @date 2026/12/10
+ * @version 6.25.0
  ***********************************************************************/
 
 #Requires AutoHotkey v2.0
@@ -56,6 +58,11 @@ class OSDCustom {
     static ProgressBgDark := "333333"
     static ProgressOver100Dark := "FF5555"
 
+	static HandCursor := DllCall("LoadCursor", "Ptr", 0, "Ptr", 32649, "Ptr")
+	static HoverTextLight := "0067C0"
+	static HoverTextDark := "4CC2FF"
+	static HoverUnderline := false
+
     static DWMCompatible {
         get => (VerCompare(A_OSVersion, OSDCustom.DWMMinVer) >= 0)
     }
@@ -80,6 +87,23 @@ class OSDCustom {
         this.Cells := []
         this.CellCtrls := Map()
 
+
+		; Events Control
+		this.ClickableCtrls := Map()
+		this.HoveredHwnd := 0
+
+		if IsSet(MessageManager) {
+			MessageManager.Register(0x001A, ObjBindMethod(this, "OnSettingChange"))
+			MessageManager.Register(0x0020, ObjBindMethod(this, "OnSetCursor"))
+			MessageManager.Register(0x0200, ObjBindMethod(this, "OnMouseMove"))
+			MessageManager.Register(0x02A3, ObjBindMethod(this, "OnMouseLeave"))
+		} else {
+			OnMessage(0x001A, ObjBindMethod(this, "OnSettingChange"))
+			OnMessage(0x0020, ObjBindMethod(this, "OnSetCursor"))
+			OnMessage(0x0200, ObjBindMethod(this, "OnMouseMove"))
+			OnMessage(0x02A3, ObjBindMethod(this, "OnMouseLeave"))
+		}
+
         this.State := "Hidden"
         this.PosX := 0
         this.CurrentY := 0
@@ -93,55 +117,64 @@ class OSDCustom {
         this.SlideOutCb := ObjBindMethod(this, "AnimateSlideOut")
         this.DestroyCb := ObjBindMethod(this, "Destroy")
 
-        if IsSet(MessageManager) {
-            MessageManager.Register(0x001A, ObjBindMethod(this, "OnSettingChange"))
-        } else {
-            OnMessage(0x001A, ObjBindMethod(this, "OnSettingChange"))
-        }
+;        if IsSet(MessageManager) {
+;            MessageManager.Register(0x001A, ObjBindMethod(this, "OnSettingChange"))
+;        } else {
+;            OnMessage(0x001A, ObjBindMethod(this, "OnSettingChange"))
+;        }
     }
 
     ; --- Cell definition methods ---
 	/**
 	* @description {`SetCellText()`}
-	* Set a cell as a text with positioning and styling options.
+	* Set a cell as a text with positioning, styling, hover, and click-action options.
 	* @param {(Integer)} [column]
 	* @param {(Integer)} [row]
 	* @param {(String)} [text]
 	* @param {(String)} [aligment]
-	* @param {(Object)} [style]
+	* @param {(Object)} [style] Optional style object supporting FontName, FontSize, FontColor, ColorLight, ColorDark, FontWeight, HoverColor, HoverColorLight, HoverColorDark, and HoverUnderline.
 	* @param {(Integer)} [columnSpan]
 	* @param {(Integer)} [rowSpan]
+	* @param {(Func|BoundFunc|Object)} [onClick] Optional callback invoked on click; receives `()` (0 params), `(cell)` (1 param), or `(cell, osd)` (2 params).
 	* @returns {(Object)}
-	* @example <caption>Set cell text at column 2 row 1 with a 'message', horizontal aligment Center, Styling as (fontname Consolas, font size 12, font color CCCCCC, font weight 100) and spanning by 3 rows.</caption>
-	* MyOSD.SetCellText(2, 1, "message", "Center", "{FontName: "Consolas", FontSize: 12, FontColor: "CCCCCC", FontWeight: 100 }", 1, 3)
+	* @example <caption>Set cell text at column 2 row 1 with styling, hover highlight, and a click action.</caption>
+	* MyOSD.SetCellText(2, 1, "message", "Center", { FontName: "Consolas", FontSize: 12, FontColor: "CCCCCC", FontWeight: 100, HoverColor: "4CC2FF", HoverUnderline: false }, 1, 3, () => Run("notepad.exe"))
 	*/
-    SetCellText(col, row, text, alignment := "Left", styleObj := "", colSpan := 1, rowSpan := 1) {
-        textObj := { Type: "Text", Col: col, Row: row, Text: text, Align: alignment, Style: styleObj, ColSpan: colSpan, RowSpan: rowSpan }
-        this.Cells.Push(textObj)
-        return textObj
-    }
-/* 
-    SetCellImage(col, row, imagePath, alignment := "Center", targetHeight := 54, colSpan := 1, rowSpan := 1) {
-        if (!FileExist(imagePath))
-            throw Error("Image file not found: " imagePath)
-        this.Cells.Push({ Type: "Image", Col: col, Row: row, Path: imagePath, TargetH: targetHeight, Align: alignment, Style: "", ColSpan: colSpan, RowSpan: rowSpan })
-    }
- */
+	SetCellText(col, row, text, alignment := "Left", styleObj := "", colSpan := 1, rowSpan := 1, onClick := "") {
+		textObj := { Type: "Text", Col: col, Row: row, Text: text, Align: alignment, Style: styleObj, ColSpan: colSpan, RowSpan: rowSpan, OnClick: onClick }
+		this.Cells.Push(textObj)
+		return textObj
+	}
 
-    SetCellImage(col, row, imagePath, alignment := "Center", targetHeight := 54, colSpan := 1, rowSpan := 1) {
-        if (!InStr(imagePath, "HBITMAP:")) {
-            cleanPath := RegExReplace(imagePath, ",\s*-?\d+$", "")
-            if (!FileExist(cleanPath))
-                throw Error("Image file or resource not found: " cleanPath)
-        }
 
-        imageObj := { Type: "Image", Col: col, Row: row, Path: imagePath, TargetH: targetHeight, Align: alignment, Style: "", ColSpan: colSpan, RowSpan: rowSpan }
+	/**
+	* @description {`SetCellImage()`}
+	* Set a cell as an image (file path, icon resource, or HBITMAP) with positioning, sizing, and click-action options.
+	* @param {(Integer)} [column]
+	* @param {(Integer)} [row]
+	* @param {(String)} [imagePath] Path to an image/icon file, `"exeOrDll, index/id"`, or `"HBITMAP:<handle>"`.
+	* @param {(String)} [alignment] Horizontal alignment (`"Left"`, `"Center"`, or `"Right"`).
+	* @param {(Integer)} [targetHeight] Target height in pixels (scaled by DPI) while preserving aspect ratio.
+	* @param {(Integer)} [columnSpan]
+	* @param {(Integer)} [rowSpan]
+	* @param {(Func|BoundFunc|Object)} [onClick] Optional callback invoked on click (shows pointer hand cursor on hover); receives `()` (0 params), `(cell)` (1 param), or `(cell, osd)` (2 params).
+	* @returns {(Object)}
+	* @example <caption>Set a clickable image at column 2 row 2 with 64px height spanning 2 rows.</caption>
+	* MyOSD.SetCellImage(2, 2, A_ScriptDir "\shield.png", "Center", 64, 1, 2, () => MsgBox("Shield clicked!"))
+	*/
+	SetCellImage(col, row, imagePath, alignment := "Center", targetHeight := 54, colSpan := 1, rowSpan := 1, onClick := "") {
+		if (!InStr(imagePath, "HBITMAP:")) {
+			cleanPath := RegExReplace(imagePath, ",\s*-?\d+$", "")
+			if (!FileExist(cleanPath))
+				throw Error("Image file or resource not found: " cleanPath)
+		}
+		imageObj := { Type: "Image", Col: col, Row: row, Path: imagePath, TargetH: targetHeight, Align: alignment, Style: "", ColSpan: colSpan, RowSpan: rowSpan, OnClick: onClick }
         this.Cells.Push(imageObj)
         return imageObj
     }
 
 	/**
-	* @description {`SetCellText()`}
+	* @description {`SetCellProgress()`}
 	* Set a cell a a progress bar with positioning and styling options.
 	* @param {(Integer)} [column]
 	* @param {(Integer)} [row]
@@ -333,8 +366,28 @@ class OSDCustom {
             try this.MyGui.Destroy()
         }
         this.CellCtrls.Clear()
+
+		this.ClickableCtrls.Clear()
+		this.HoveredHwnd := 0
+
         this.ProgressCtrl := ""
-        this.MyGui := Gui(this.Options, this.Title)
+        ; this.MyGui := Gui(this.Options, this.Title)
+
+
+
+		hasClickable := false
+		for cell in this.Cells {
+			if (cell.HasProp("OnClick") && cell.OnClick) {
+				hasClickable := true
+				break
+			}
+		}
+
+		guiOpts := hasClickable ? RegExReplace(this.Options, "i)\+E0x20\b", "") : this.Options
+		this.MyGui := Gui(guiOpts, this.Title)
+
+
+
         this.MyGui.OnEvent("Close", (*) => this.Destroy())
 
         ; --- APPLY DPI SCALING TO BASE LAYOUT VARIABLES ---
@@ -632,6 +685,13 @@ class OSDCustom {
                 ctrl := this.MyGui.AddText("x" cellX " y" textY " w" cellW " h" cell.ComputedH " +BackgroundTrans " alignOpt, cell.Text)
                 this.CellCtrls[idx] := ctrl
             }
+
+			if (this.CellCtrls.Has(idx) && cell.Type != "Progress" && cell.HasProp("OnClick") && cell.OnClick) {
+				ctrl := this.CellCtrls[idx]
+				try ctrl.Opt("+0x0100") ; SS_NOTIFY
+				ctrl.OnEvent("Click", ObjBindMethod(this, "InvokeCellClick", cell))
+				this.ClickableCtrls[ctrl.Hwnd] := { Ctrl: ctrl, Cell: cell }
+			}		
         }
 
         if (autoInsertedProgress)
@@ -1189,6 +1249,101 @@ class OSDCustom {
         }
         Critical("Off")
     }
+
+	InvokeCellClick(cell, *) {
+		cb := cell.OnClick
+		if !cb
+			return
+		if (cb is Func && !cb.IsVariadic) {
+			switch cb.MaxParams {
+				case 0: cb.Call()
+				case 1: cb.Call(cell)
+				default: cb.Call(cell, this)
+			}
+		} else {
+			cb.Call(cell, this)
+		}
+	}
+
+	OnSetCursor(wParam, lParam, msg, hwnd) {
+		if (this.InternalState == "Ready" && this.ClickableCtrls.Has(wParam)) {
+			DllCall("SetCursor", "Ptr", OSDCustom.HandCursor)
+			return true
+		}
+	}
+
+	OnMouseMove(wParam, lParam, msg, hwnd) {
+		if (this.InternalState != "Ready" || !this.MyGui)
+			return
+
+		if (this.ClickableCtrls.Has(hwnd)) {
+			if (this.HoveredHwnd != hwnd) {
+				if (this.HoveredHwnd && this.ClickableCtrls.Has(this.HoveredHwnd))
+					this.ApplyHoverStyle(this.ClickableCtrls[this.HoveredHwnd], false)
+
+				this.HoveredHwnd := hwnd
+				this.ApplyHoverStyle(this.ClickableCtrls[hwnd], true)
+
+				; Request WM_MOUSELEAVE for this control so hover resets if cursor exits the OSD
+				tme := Buffer(A_PtrSize = 8 ? 24 : 16, 0)
+				NumPut("UInt", tme.Size, tme, 0)
+				NumPut("UInt", 0x00000002, tme, 4) ; TME_LEAVE
+				NumPut("Ptr", hwnd, tme, 8)
+				DllCall("TrackMouseEvent", "Ptr", tme)
+			}
+		} else if (hwnd == this.MyGui.Hwnd && this.HoveredHwnd) {
+			if (this.ClickableCtrls.Has(this.HoveredHwnd))
+				this.ApplyHoverStyle(this.ClickableCtrls[this.HoveredHwnd], false)
+			this.HoveredHwnd := 0
+		}
+	}
+
+	OnMouseLeave(wParam, lParam, msg, hwnd) {
+		if (this.HoveredHwnd && this.HoveredHwnd == hwnd) {
+			if (this.ClickableCtrls.Has(hwnd))
+				this.ApplyHoverStyle(this.ClickableCtrls[hwnd], false)
+			this.HoveredHwnd := 0
+		}
+	}
+
+	ApplyHoverStyle(entry, isHovered) {
+		cell := entry.Cell
+		if (cell.Type != "Text")
+			return
+
+		ctrl := entry.Ctrl
+		isLight := this.IsLightMode()
+		fWeight := (IsObject(cell.Style) && cell.Style.HasProp("FontWeight")) ? cell.Style.FontWeight : this.FontWeight
+
+		if (isHovered) {
+			hoverColor := this.GetCurrentThemeColor("HoverText")
+			useUnderline := this.HasProp("HoverUnderline") ? this.HoverUnderline : OSDCustom.HoverUnderline
+			if (IsObject(cell.Style)) {
+				if (isLight && cell.Style.HasProp("HoverColorLight"))
+					hoverColor := cell.Style.HoverColorLight
+				else if (!isLight && cell.Style.HasProp("HoverColorDark"))
+					hoverColor := cell.Style.HoverColorDark
+				else if (cell.Style.HasProp("HoverColor"))
+					hoverColor := cell.Style.HoverColor
+
+				if (cell.Style.HasProp("HoverUnderline"))
+					useUnderline := cell.Style.HoverUnderline
+			}
+			try ctrl.SetFont("w" fWeight " c" hoverColor (useUnderline ? " Underline" : ""))
+		} else {
+			normalColor := this.GetCurrentThemeColor("TextDefault")
+			if (IsObject(cell.Style)) {
+				if (isLight && cell.Style.HasProp("ColorLight"))
+					normalColor := cell.Style.ColorLight
+				else if (!isLight && cell.Style.HasProp("ColorDark"))
+					normalColor := cell.Style.ColorDark
+				else if (cell.Style.HasProp("FontColor"))
+					normalColor := cell.Style.FontColor
+			}
+			try ctrl.SetFont("Norm w" fWeight " c" normalColor)
+		}
+		try ctrl.Redraw()
+	}
 }
 
 
@@ -1568,5 +1723,23 @@ OSD.SetCellImage(1, 1, ImageA,, 64)
 OSD.Show()
 
 
+; ------------------------------------------------------------------------------
+; 20260828 New example for clickable texts and images
+; ------------------------------------------------------------------------------
+
+MyOSD := OSDCustom()
+
+; Uses default accent hover color + underline
+MyOSD.SetCellText(1, 1, "Open Notepad", "Left", {HoverUnderline: true}, 1, 1, (cell, osd) => (osd.Destroy(), Run("notepad.exe")))
+
+; Custom hover color, no underline
+MyOSD.SetCellText(1, 2, "Dismiss", "Left", { HoverColor: "FF5555"}, 1, 1, (cell, osd) => osd.Destroy())
+
+; Clickable image (shows pointer hand on hover)
+MyOSD.SetCellImage(2, 1, A_ScriptDir "\shield.png", "Center", 48, 1, 2, (cell, osd) => (osd.Destroy(), MyFunc()))
+
+MyFunc() {
+	MsgBox("Shield clicked!")
+}
 
  */

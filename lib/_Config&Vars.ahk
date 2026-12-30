@@ -1,8 +1,8 @@
 /************************************************************************
  * @description Config&Vars
  * @author Melo (melo@meloprofessional.com)
- * @date 2026/08/16
- * @version 1.6.0
+ * @date 2026/12/10
+ * @version 1.7.0
  ***********************************************************************/
 
 ;@region Configuration
@@ -18,6 +18,7 @@ Global App := {
     Icon:						A_IsCompiled ? A_ScriptFullPath : A_ScriptDir "\resources\app.ico",
     IconPaused:					A_IsCompiled ? A_ScriptFullPath : A_ScriptDir "\resources\app_Pause.ico",
     Copyright:					"Developed by Melo`nmelo@meloprofessional.com`n©Melo. All rights reserved.",
+	Email:						"melo@meloprofessional.com",
     Version:					AppVersion,
     Github:						"https://github.com/Melo-Professional/",
 	UpdateAuto:					true,

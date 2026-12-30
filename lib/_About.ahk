@@ -1,8 +1,8 @@
 /************************************************************************
  * @description About GUI
  * @author Melo (melo@meloprofessional.com)
- * @date 2026/09/03
- * @version 1.10.0
+ * @date 2026/12/10
+ * @version 1.10.2
  ***********************************************************************/
 
 #Requires AutoHotkey v2.0
@@ -68,7 +68,7 @@ ShowAboutGUI(*) {
     MyGui.Add("Text", "xm y+50 w" . (GuiWidth - (MyGui.MarginX * 2)), App.Description)
 
     ; 4. GitHub Link (Always gets hover effect)
-    if App.Github {
+    if App.HasProp("Github") && !(App.Github = "") {
         MyGui.SetFont("s" Settings.GuiFontSizeBig " c" GitNormalColor " w800")
         MyLink := MyGui.Add("Text", "-Tabstop xm y+20", "Check Github repository...")
         MyLink.OnEvent("Click", (*) => (Run(App.Github), CleanDestroy()))
@@ -78,7 +78,9 @@ ShowAboutGUI(*) {
     ; 5. Copyright / MailTo Link (Always gets hover effect)
     MyGui.SetFont("c" TextNormalColor " s" Settings.GuiFontSizeSmall " w400")
     Credits := MyGui.Add("Text", "xm y+20 vSmooth_Credits", App.Copyright)
-    Credits.OnEvent("Click", (*) => (Run("mailto:melo@meloprofessional.com"), CleanDestroy()))
+	if App.HasProp("Email") {
+	    Credits.OnEvent("Click", (*) => (Run("mailto:" . App.Email), CleanDestroy()))
+	}
 
     ; 6. OK Button
 ;	btnX := MyGui.MarginX ; left
@@ -114,10 +116,13 @@ ShowAboutGUI(*) {
 			"OnLeave", (ctrl) => ctrl.SetFont("c" TextNormalColor)
 		))
 
-		tracker.RegisterControl(MyLink, Map(
-			"OnEnter", (ctrl) => ctrl.SetFont("c" GitHoverColor),
-			"OnLeave", (ctrl) => ctrl.SetFont("c" GitNormalColor)
-		))
+
+		If IsSet(MyLink) {
+			tracker.RegisterControl(MyLink, Map(
+				"OnEnter", (ctrl) => ctrl.SetFont("c" GitHoverColor),
+				"OnLeave", (ctrl) => ctrl.SetFont("c" GitNormalColor)
+			))
+		}
 	}
 
     ; Apply Themes

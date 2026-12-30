@@ -1,8 +1,8 @@
 /************************************************************************
  * @description Automatic Backup and Compilation Manager for AHK v2.
  * @author Melo (melo@meloprofessional.com) and Pj
- * @date 2026/08/26
- * @version 1.8.0 (Backup \lib\subfolders if Included)
+ * @date 2026/12/14
+ * @version 1.9.100 (_bkpPrefix fix)
  * 
  * FEATURES:
  * - Creates an isolated '.versions\' directory automatically inside A_ScriptDir.
@@ -45,15 +45,16 @@ Backup() {
     if A_IsCompiled
         return
 
-    Global _bkpMode, _bkpMinutesThreshold, _bkpSeparator, _bkpTemplateName, AppVersion, _bkpArchive, _bkpTimeFormat
+    Global _bkpMode, _bkpMinutesThreshold, _bkpSeparator, _bkpTemplateName, AppVersion, _bkpArchive, _bkpTimeFormat, _bkpPrefix
 
-	AppVersion				:= IsSet(AppVersion)				? AppVersion				: "0.0.0.0"              ; AppVersion
-	_bkpMode				:= IsSet(_bkpMode)					? _bkpMode					: "AppVersionOnly"       ; Options: "AppVersionOnly" or "AppVersionAndMinutes"
-	_bkpMinutesThreshold	:= IsSet(_bkpMinutesThreshold)		? _bkpMinutesThreshold		: 30                     ; Minutes to check if backupMode is time-based
-	_bkpTemplateName		:= IsSet(_bkpTemplateName)			? _bkpTemplateName 			: "Template"             ; Script name that triggers full lib folder copy
-	_bkpSeparator			:= IsSet(_bkpSeparator)				? _bkpSeparator				: "-"                    ; Separator character for folder names
-	_bkpTimeFormat			:= IsSet(_bkpTimeFormat)			? _bkpTimeFormat 			: "yyyy.MM.dd_HH.mm.ss"  ; Time format
-	_bkpArchive				:= IsSet(_bkpArchive)				? _bkpArchive				: false                  ; Toggles zipping backup
+	AppVersion				:= IsSet(AppVersion)				? AppVersion				: "0.0.0.0"					; AppVersion
+	_bkpMode				:= IsSet(_bkpMode)					? _bkpMode					: "AppVersionOnly"			; Options: "AppVersionOnly" or "AppVersionAndMinutes"
+	_bkpMinutesThreshold	:= IsSet(_bkpMinutesThreshold)		? _bkpMinutesThreshold		: 30						; Minutes to check if backupMode is time-based
+	_bkpTemplateName		:= IsSet(_bkpTemplateName)			? _bkpTemplateName 			: "Template"				; Script name that triggers full lib folder copy
+	_bkpSeparator			:= IsSet(_bkpSeparator)				? _bkpSeparator				: "-"						; Separator character for folder names
+	_bkpTimeFormat			:= IsSet(_bkpTimeFormat)			? _bkpTimeFormat 			: "yyyy.MM.dd_HH.mm.ss"		; Time format
+	_bkpArchive				:= IsSet(_bkpArchive)				? _bkpArchive				: false						; Toggles zipping backup
+	_bkpPrefix				:= IsSet(_bkpPrefix)				? _bkpPrefix _bkpSeparator	: ""						; Prefix for Back Target Dir
 
     versionsDir := A_ScriptDir "\.versions"
     if !DirExist(versionsDir)
@@ -72,15 +73,15 @@ Backup() {
         newestTimestamp := ""
 
         Loop Files, versionsDir "\*", "FD" {
-            if (InStr(A_LoopFileName, AppVersion) = 1) {
+            if (InStr(A_LoopFileName, AppVersion) = 1 + StrLen(_bkpPrefix) ) {
                 hasExistingBackup := true
                 
                 ; Extract everything after the AppVersion and separator
-                rawTime := SubStr(A_LoopFileName, StrLen(AppVersion) + StrLen(_bkpSeparator) + 1)
+                rawTime := SubStr(A_LoopFileName, StrLen(AppVersion) + StrLen(_bkpSeparator) + 1 + StrLen(_bkpPrefix))
                 
                 ; Strip everything except pure digits (removes dots, spaces, underscores, and text)
                 cleanTime := RegExReplace(rawTime, "\D")
-                
+
                 ; Safe-check that we have a valid timestamp length before running DateDiff
                 if (StrLen(cleanTime) >= 14) {
                     cleanTime := SubStr(cleanTime, 1, 14)
@@ -110,7 +111,7 @@ Backup() {
     ; Setup target paths
     ; -------------------------------------------------------------------
     timestamp := FormatTime(A_Now, _bkpTimeFormat)
-    targetDir := versionsDir "\" AppVersion _bkpSeparator timestamp
+    targetDir := versionsDir "\" _bkpPrefix AppVersion _bkpSeparator timestamp
     DirCreate(targetDir)
 
     ; -------------------------------------------------------------------
@@ -285,10 +286,10 @@ Backup() {
 			BackupOSD.TimeOut			:= 7000
 			BackupOSD.Position			:= "x0.5 y0.83"
 
-			static info := BackupOSD.SetCellText( 1, 1, msg, "Center")
-			BackupOSD.SetCellText( 1, 3, scriptname, "Center", {FontSize: 10, FontColor: "CCCCCC", FontWeight: 100 })
-			static version := BackupOSD.SetCellText( 1, 4, " ", "Center", {FontSize: 12, FontColor: "CCCCCC", FontWeight: 100 })
-			static wait := BackupOSD.SetCellText( 1, 5, "wait...", "Right", {FontSize: 10, FontColor: "CCCCCC", FontWeight: 100 })
+			static info := BackupOSD.SetCellText( 1, 1, msg, "Center",,,, (cell, osd) => (osd.Destroy(), OpenFolderOrFile(targetDir)))
+			BackupOSD.SetCellText( 1, 3, scriptname, "Center", {FontSize: 10, FontColor: "CCCCCC", FontWeight: 100 },,, (cell, osd) => (osd.Destroy(), OpenFolderOrFile(targetDir)))
+			static version := BackupOSD.SetCellText( 1, 4, " ", "Center", {FontSize: 12, FontColor: "CCCCCC", FontWeight: 100 },,, (cell, osd) => (osd.Destroy(), OpenFolderOrFile(targetDir)))
+			static wait := BackupOSD.SetCellText( 1, 5, "wait...", "Right", {FontSize: 10, FontColor: "CCCCCC", FontWeight: 100 },,, (cell, osd) => (osd.Destroy(), OpenFolderOrFile(targetDir)))
 			BackupOSD.Show()
 		} else {
 			if permanent {
@@ -311,4 +312,18 @@ Backup() {
         try return HasMethod(%FunctionName%)
         return false
     }
+
+	OpenFolderOrFile(targetPath) {
+		shell := ComObject("Shell.Application")
+
+		if DirExist(targetPath) {
+			shell.Explore(targetPath)
+			return
+		}
+
+		SplitPath targetPath, , &dirPath
+		if (dirPath != "") {
+			shell.Explore(dirPath)
+		}
+	}
 }

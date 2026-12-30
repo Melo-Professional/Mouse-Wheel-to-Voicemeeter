@@ -1,8 +1,8 @@
 /************************************************************************
  * @description Menu Template
  * @author Melo (melo@meloprofessional.com)
- * @date 2026/08/25
- * @version 2.9.0 ( Added Debug)
+ * @date 2026/12/10
+ * @version 2.9.1 ( Explorer menu fix)
  ***********************************************************************/
 
 #Requires AutoHotkey v2.0
@@ -53,8 +53,9 @@ StartMenu() {
     MoreMenu.Add("Pause", MenuTogglePauseHandler)
     ;MoreMenu.Add("Restart", (*) => Reload())
     MoreMenu.Add()
-    MoreMenu.Add("Explore", (*) => Run('explorer.exe /select,"' . A_ScriptFullPath . '"'))
-    
+    ;MoreMenu.Add("Explore", (*) => Run('explorer.exe /select,"' . A_ScriptFullPath . '"'))
+	MoreMenu.Add("Explore", (*) => OpenFolderOrFile(A_ScriptFullPath))
+
     if !A_IsCompiled {
         MoreMenu.Add("Edit", (*) => Run('explorer.exe /edit,"' . A_ScriptFullPath . '"'))
         ;MoreMenu.Add("Edit", (*) => Run '*edit "' . scriptPath . '"')
@@ -95,6 +96,20 @@ StartMenu() {
         try return HasMethod(%Name%)
         return false
     }
+
+	OpenFolderOrFile(targetPath) {
+		shell := ComObject("Shell.Application")
+
+		if DirExist(targetPath) {
+			shell.Explore(targetPath)
+			return
+		}
+
+		SplitPath targetPath, , &dirPath
+		if (dirPath != "") {
+			shell.Explore(dirPath)
+		}
+	}
 
     TrayIconClick(wParam, lParam, msg, hwnd) {
         if (lParam = 0x203 || lParam = 0x201) {  ; 1 click / 2 clicks
